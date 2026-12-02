@@ -11,6 +11,19 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 const PORT = process.env.PORT || 8080;
+function resolvePublicDir(req) {
+    if (process.env.SITE_FOLDER) {
+        return path.join(__dirname, process.env.SITE_FOLDER);
+    }
+    const host = ((req && req.headers && req.headers.host) || '').toLowerCase();
+    const url = (req && req.url) || '';
+    if (url.includes('site=copper')) return path.join(__dirname, 'proposal');
+    if (url.includes('site=outcrop')) return path.join(__dirname, 'outcrop');
+    if (host.includes('outcrop')) return path.join(__dirname, 'outcrop');
+    if (host.includes('copper')) return path.join(__dirname, 'proposal');
+    return path.join(__dirname, 'proposal'); // Default to Copper Giant
+}
+
 const PUBLIC_DIR = path.join(__dirname, process.env.SITE_FOLDER || 'proposal');
 const DB_FILE = path.join(__dirname, 'data', 'analytics_db.json');
 const VISITOR_DB_FILE = path.join(__dirname, 'data', 'visitors_db.json');
@@ -115,6 +128,7 @@ function broadcastUpdate() {
 }
 
 const server = http.createServer((req, res) => {
+    const PUBLIC_DIR = resolvePublicDir(req);
 
     // --- OMNICHANNEL ORCHESTRATION HUB ---
     
