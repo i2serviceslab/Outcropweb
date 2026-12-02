@@ -1,0 +1,7 @@
+.git
+node_modules
+*.zip
+outcrop/Cambios
+outcrop/Elementos
+outcrop/Videoweb Outcrop.mp4
+outcrop/*.xlsx
