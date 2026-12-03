@@ -349,44 +349,6 @@
     </button>
 
     <!-- Script connection -->
-    <script src="script.js?v=20261005_v3"></script>
-
-    <!-- Live Market Data Fetcher -->
-    <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-        const symbols = {
-            'OCG.TO': { priceId: 'tsx-price', changeId: 'tsx-change', curr: 'C$' },
-            'OCG.V': { priceId: 'tsx-price', changeId: 'tsx-change', curr: 'C$' },
-            'OCGSF': { priceId: 'otcqx-price', changeId: 'otcqx-change', curr: '$' },
-            'MRG.F': { priceId: 'fse-price', changeId: 'fse-change', curr: '€' },
-            'SI=F': { priceId: 'silver-price', changeId: 'silver-change', curr: '$' }
-        };
-
-        try {
-            const res = await fetch('/api/market-data');
-            if (!res.ok) return;
-            const data = await res.json();
-            
-            data.forEach(item => {
-                const conf = symbols[item.symbol];
-                if (conf) {
-                    const priceEl = document.getElementById(conf.priceId);
-                    const changeEl = document.getElementById(conf.changeId);
-                    
-                    if (priceEl && item.price !== undefined) {
-                        priceEl.textContent = `${conf.curr}${parseFloat(item.price).toFixed(2)}`;
-                    }
-                    if (changeEl && item.changePercent !== undefined) {
-                        const changeVal = parseFloat(item.changePercent);
-                        changeEl.textContent = `${changeVal >= 0 ? '+' : ''}${changeVal.toFixed(2)}%`;
-                        changeEl.className = `stock-change ${changeVal >= 0 ? 'positive' : 'negative'}`;
-                    }
-                }
-            });
-        } catch (e) {
-            console.error('Ticker fetch error:', e);
-        }
-    });
-    </script>
+    <script src="script.js?v=20261203_v1"></script>
 </body>
 </html>

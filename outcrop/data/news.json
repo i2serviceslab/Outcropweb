@@ -1,6 +1,15 @@
 {
   "items": [
     {
+      "date": "September 14, 2026",
+      "year": "2026",
+      "title": "Outcrop Silver Announces Updated Mineral Resource Estimate for the Santa Ana Primary Silver Project",
+      "summary": "Indicated resources contain 29.9 Moz AgEq at 519 g/t AgEq and Inferred resources contain 27.9 Moz AgEq at 369 g/t AgEq, confirming high grades and expanding resources across 13 vein systems.",
+      "category": "Mineral Resource",
+      "pdfUrl": "assets/pdfs/2026/20260914_nr_updated_mineral_resource_estimate_santa_ana.pdf",
+      "id": "0"
+    },
+    {
       "date": "August 5, 2026",
       "year": "2026",
       "title": "Outcrop Silver Reports High-Grade Drill Results from Aguilar and Morena Targets",
@@ -15,7 +24,6 @@
       "title": "Outcrop Silver Presents at the Precious Metals & Critical Minerals Virtual Investor Conference",
       "summary": "Outcrop Silver & Gold Corporation presented an update on the progress of its high-grade primary silver project, Santa Ana, highlighting resource definitions and optimization paths.",
       "category": "Corporate",
-      "pdfUrl": "assets/pdfs/2026/20260805_nr_dh_results_-_aguilar_morena_final.pdf",
       "id": "2"
     },
     {

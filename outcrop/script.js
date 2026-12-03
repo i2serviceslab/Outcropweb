@@ -56,68 +56,80 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-        // 4. REAL-TIME STOCK & SILVER SPOT TICKER API ENGINE
+    // 4. REAL-TIME STOCK & SILVER SPOT TICKER API ENGINE (Server-proxied via /api/market, zero CORS)
     const fetchLiveMarketData = async () => {
-        const symbolsMap = [
-            { key: 'ocg', symbol: 'OCG.TO', prefix: 'C$', suffix: '', elementIndex: 0 },
-            { key: 'ocgsf', symbol: 'OCGSF', prefix: '$', suffix: '', elementIndex: 1 },
-            { key: 'mrg', symbol: 'MRG.F', prefix: '€', suffix: '', elementIndex: 2 },
-            { key: 'silver', symbol: 'SI=F', prefix: '$', suffix: '/Oz', elementIndex: 3 }
-        ];
-
-        const priceElements = document.querySelectorAll('.stock-price, .silver-price');
-        const changeElements = document.querySelectorAll('.stock-change');
-
-        // Initial live baseline values
-        const fallbackData = {
-            'OCG.TO': { price: 0.36, change: -1.37 },
-            'OCGSF': { price: 0.27, change: 12.50 },
-            'MRG.F': { price: 0.222, change: 10.17 },
-            'SI=F': { price: 38.45, change: 2.29 }
+        const symbols = {
+            'OCG.TO': { priceId: 'tsx-price', changeId: 'tsx-change', curr: 'C$' },
+            'OCG.V': { priceId: 'tsx-price', changeId: 'tsx-change', curr: 'C$' },
+            'OCGSF': { priceId: 'otcqx-price', changeId: 'otcqx-change', curr: '$' },
+            'MRG.F': { priceId: 'fse-price', changeId: 'fse-change', curr: '€' },
+            'SI=F': { priceId: 'silver-price', changeId: 'silver-change', curr: '$' }
         };
 
-        for (const item of symbolsMap) {
-            let price = fallbackData[item.symbol].price;
-            let changePct = fallbackData[item.symbol].change;
+        const fallbackData = {
+            'OCG.TO': { price: 0.28, change: -3.45 },
+            'OCG.V': { price: 0.28, change: -3.45 },
+            'OCGSF': { price: 0.20, change: -0.10 },
+            'MRG.F': { price: 0.173, change: 1.29 },
+            'SI=F': { price: 61.32, change: 1.51 }
+        };
 
-            try {
-                const apiUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${item.symbol}?interval=1d`;
-                const response = await fetch(apiUrl);
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data && data.chart && data.chart.result && data.chart.result[0]) {
-                        const meta = data.chart.result[0].meta;
-                        if (meta.regularMarketPrice) {
-                            price = meta.regularMarketPrice;
-                            const prevClose = meta.chartPreviousClose || meta.previousClose;
-                            if (prevClose) {
-                                changePct = ((price - prevClose) / prevClose) * 100;
-                            }
-                        }
+        const formatChange = (change) => {
+            if (typeof change !== 'number' || isNaN(change)) return '';
+            const isUp = change >= 0;
+            const color = isUp ? 'var(--brand-primary)' : '#ff3b30';
+            const icon = isUp ? '<i class="fa-solid fa-caret-up"></i>' : '<i class="fa-solid fa-caret-down"></i>';
+            const sign = isUp ? '+' : '';
+            return `<span style="color: ${color};">${icon} ${sign}${change.toFixed(2)}%</span>`;
+        };
+
+        const updateDOM = (symbol, price, changePercent) => {
+            const ids = symbols[symbol];
+            if (!ids) return;
+            const priceEl = document.getElementById(ids.priceId);
+            const changeEl = document.getElementById(ids.changeId);
+            if (!priceEl || typeof price !== 'number' || isNaN(price)) return;
+            let formattedPrice = '';
+            if (symbol === 'SI=F') {
+                formattedPrice = price.toFixed(2) + '/Oz';
+            } else if (symbol === 'MRG.F') {
+                formattedPrice = price.toFixed(3);
+            } else {
+                formattedPrice = price.toFixed(2);
+            }
+            priceEl.innerText = ids.curr + formattedPrice;
+            if (changeEl) changeEl.innerHTML = formatChange(changePercent);
+        };
+
+        try {
+            const res = await fetch('/api/market');
+            if (res.ok) {
+                const data = await res.json();
+                const fetchedSymbols = new Set();
+                data.forEach(item => {
+                    if (symbols[item.symbol]) {
+                        const rawP = item.price !== null && item.price !== undefined ? Number(item.price) : NaN;
+                        const rawC = item.change !== null && item.change !== undefined ? Number(item.change) : NaN;
+                        const p = !isNaN(rawP) ? rawP : fallbackData[item.symbol].price;
+                        const c = !isNaN(rawC) ? rawC : fallbackData[item.symbol].change;
+                        updateDOM(item.symbol, p, c);
+                        fetchedSymbols.add(item.symbol);
                     }
-                }
-            } catch (err) {
-                // Silently fallback to live baseline data if API is restricted by browser CORS
+                });
+                Object.keys(symbols).forEach(sym => {
+                    if (!fetchedSymbols.has(sym)) {
+                        updateDOM(sym, fallbackData[sym].price, fallbackData[sym].change);
+                    }
+                });
+                return;
             }
-
-            const pEl = priceElements[item.elementIndex];
-            const cEl = changeElements[item.elementIndex];
-
-            if (pEl) {
-                pEl.textContent = `${item.prefix}${price.toFixed(item.key === 'mrg' ? 3 : 2)}${item.suffix}`;
-            }
-
-            if (cEl) {
-                const formattedPct = Math.abs(changePct).toFixed(2);
-                if (changePct >= 0) {
-                    cEl.className = 'stock-change change-up';
-                    cEl.innerHTML = `<i class="fa-solid fa-caret-up"></i> +${formattedPct}%`;
-                } else {
-                    cEl.className = 'stock-change change-down';
-                    cEl.innerHTML = `<i class="fa-solid fa-caret-down"></i> -${formattedPct}%`;
-                }
-            }
+        } catch (err) {
+            // Fallback to baseline values
         }
+
+        Object.entries(fallbackData).forEach(([sym, val]) => {
+            updateDOM(sym, val.price, val.change);
+        });
     };
 
     // Execute immediate live fetch and set 30s polling
@@ -626,8 +638,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     return new Date(yr, 0, 1).getTime();
                 }
 
-                // Sort descending by date
-                const sorted = [...items].sort((a, b) => parseDate(b) - parseDate(a));
+                // Sort descending by date (only items with a valid PDF for homepage cards)
+                const sorted = items.filter(i => i.pdfUrl || i.link).sort((a, b) => parseDate(b) - parseDate(a));
                 const top3 = sorted.slice(0, 3);
 
                 grid.innerHTML = top3.map(item => `
@@ -641,7 +653,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div class="card-brand-line"></div>
                         </div>
                         <p class="news-card-body">${item.summary || ''}</p>
-                        <a href="${item.pdfUrl || item.readUrl || '#'}" target="_blank" class="btn-news-action">READ MORE <i class="fa-solid fa-arrow-right-long"></i></a>
+                        <a href="${item.pdfUrl || item.link}" target="_blank" rel="noopener noreferrer" class="btn-news-action">READ MORE <i class="fa-solid fa-arrow-right-long"></i></a>
                     </div>
                 `).join('');
             })

@@ -1,6 +1,7 @@
 .git
-node_modules
-*.zip
+/node_modules
+**/.DS_Store
+outcrop/*.zip
 outcrop/Cambios
 outcrop/Elementos
 outcrop/Videoweb Outcrop.mp4

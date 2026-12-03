@@ -272,37 +272,80 @@
     </section>
 
     <!-- Footer -->
-    <footer class="site-footer">
+    <footer class="site-footer" id="newsletter-section">
         <div class="footer-grid">
-            <div>
-                <img src="assets/logo.svg" alt="Outcrop Silver Logo" style="height: 32px; filter: brightness(0.95);">
-                <p class="footer-about-text">Outcrop Silver is a mineral exploration company focused on locating and developing high-grade silver deposits in Colombia.</p>
+            <!-- Column 1: Brand & Social -->
+            <div class="footer-column brand-col">
+                <a href="index.html" class="footer-logo-link">
+                    <img src="assets/logo.svg" alt="Outcrop Silver Logo" class="footer-logo">
+                </a>
+                <p class="footer-about-text">
+                    Outcrop Silver & Gold Corp. is a Canadian exploration company advancing the Santa Ana Project, a high-grade primary silver district in Colombia's historic mining region.
+                </p>
+                <div class="footer-social-links">
+                    <a href="https://facebook.com/OutcropSilverGold" target="_blank" class="social-btn" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                    <a href="https://twitter.com/OCG_Silver" target="_blank" class="social-btn" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
+                    <a href="https://youtube.com/channel/UCaDQsP2iI7X1TsXpvv7vqNw/videos" target="_blank" class="social-btn" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                    <a href="https://linkedin.com/company/outcrop-silver-gold" target="_blank" class="social-btn" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+                    <a href="https://www.instagram.com/outcropsilvergold" target="_blank" class="social-btn" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                </div>
             </div>
-            <div>
-                <h4 class="footer-title">Corporate</h4>
-                <ul style="list-style: none; padding: 0; line-height: 2;">
-                    <li><a href="corporate.html#overview" style="color: var(--text-secondary); text-decoration: none;">Overview</a></li>
-                    <li><a href="corporate.html#management" style="color: var(--text-secondary); text-decoration: none;">Management</a></li>
-                    <li><a href="corporate.html#governance" style="color: var(--text-secondary); text-decoration: none;">Governance</a></li>
+            
+            <!-- Column 2: Quick Links -->
+            <div class="footer-column links-col">
+                <h4 class="footer-title">Explore</h4>
+                <ul class="footer-links">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="corporate.html">Corporate Overview</a></li>
+                    <li><a href="santa-ana.html">Santa Ana Project</a></li>
+                    <li><a href="news.html">News</a></li>
+                    <li><a href="investors.html">Investors</a></li>
+                    <li><a href="esg.html">ESG</a></li>
                 </ul>
             </div>
-            <div>
-                <h4 class="footer-title">Projects</h4>
-                <ul style="list-style: none; padding: 0; line-height: 2;">
-                    <li><a href="santa-ana.html" style="color: var(--text-secondary); text-decoration: none;">Santa Ana</a></li>
-                    <li><a href="mallama.html" style="color: var(--text-secondary); text-decoration: none;">Mallama</a></li>
-                    <li><a href="oribella.html" style="color: var(--text-secondary); text-decoration: none;">Oribella</a></li>
-                    <li><a href="argelia.html" style="color: var(--text-secondary); text-decoration: none;">Argelia</a></li>
-                </ul>
-            </div>
-            <div>
+            
+            <!-- Column 3: Secure Contact Info -->
+            <div class="footer-column contact-col">
                 <h4 class="footer-title">Contact</h4>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6;">Vancouver Corporate Office:<br>900 - 570 Granville Street<br>Vancouver, BC V6C 3P1</p>
+                <ul class="footer-contact-details">
+                    <li><i class="fa-solid fa-phone"></i> +1 (778) 883-2818</li>
+                    <li><i class="fa-solid fa-envelope"></i> <a href="mailto:info@outcropsilver.com">info@outcropsilver.com</a></li>
+                    <li><i class="fa-solid fa-location-dot"></i> Suite 1605 – 777 Dunsmuir St,<br>Vancouver, PO Box 10162, Canada V7Y 1E4</li>
+                </ul>
+            </div>
+            
+            <!-- Column 4: Newsletter Form -->
+            <div class="footer-column signup-col">
+                <h4 class="footer-title">Newsletter Sign-Up</h4>
+                <p class="newsletter-sub">Get direct email alerts with our latest drilling results and company updates.</p>
+                <form class="footer-signup-form" action="https://outcropgoldcorp.us20.list-manage.com/subscribe/post?u=8d2ee82d96b592c11443ded47&amp;id=ead3eb597a" method="post" target="_blank">
+                    <input type="email" name="EMAIL" placeholder="Your Email Address" required class="signup-input">
+                    <button type="submit" class="signup-btn" aria-label="Subscribe"><i class="fa-solid fa-paper-plane"></i></button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Bottom copyright bar -->
+        <div class="footer-bottom-bar">
+            <div class="footer-bottom-container">
+                <div class="copyright-text">
+                    © 2026 Outcrop Silver & Gold Corporation. All Rights Reserved.
+                </div>
+                <div class="footer-legal-links">
+                    <a href="privacy-policy.html">Privacy Policy</a>
+                    <a href="corporate.html#disclaimer">Legal Disclaimer</a>
+                    <a href="https://www.i2services.co/" target="_blank" rel="noopener" class="powered-by-tag">Powered by: <img src="assets/i2_services_logo.png" alt="i2.Services s.a.s."></a>
+                </div>
             </div>
         </div>
     </footer>
 
-    <script src="script.js?v=20261005_v3"></script>
+    <!-- Back to Top Button -->
+    <button class="back-to-top" id="btn-back-to-top" aria-label="Back to Top">
+        <i class="fa-solid fa-chevron-up"></i>
+    </button>
+
+    <script src="script.js?v=20261203_v1"></script>
 
     
     
