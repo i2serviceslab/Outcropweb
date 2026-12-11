@@ -143,6 +143,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (tabButtons.length === 0) return;
 
+        const tabsWrapper = document.querySelector('.tabs-nav-wrapper');
+        const tabsContainer = document.querySelector('.tabs-container');
+        const updateTabScrollIndicator = () => {
+            if (!tabsWrapper || !tabsContainer) return;
+            const hasOverflow = tabsContainer.scrollWidth - tabsContainer.clientWidth > 8;
+            const atEnd = tabsContainer.scrollLeft + tabsContainer.clientWidth >= tabsContainer.scrollWidth - 8;
+            tabsWrapper.classList.toggle('has-scroll-right', hasOverflow && !atEnd);
+        };
+        if (tabsContainer) {
+            tabsContainer.addEventListener('scroll', updateTabScrollIndicator, { passive: true });
+            window.addEventListener('resize', updateTabScrollIndicator);
+        }
+
         const switchTab = (tabId) => {
             if (!tabId) return;
 
@@ -160,7 +173,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (targetBtn && targetContent) {
                 targetBtn.classList.add('active');
                 targetContent.classList.add('active');
+                if (tabsContainer && tabsContainer.scrollWidth > tabsContainer.clientWidth) {
+                    targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
             }
+            setTimeout(updateTabScrollIndicator, 150);
         };
 
         tabButtons.forEach(button => {
@@ -665,5 +682,158 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
         loadHomepageLatestNews();
     }
+
+    // 10. ASK OUTCROP AI (Grounded 2026 Investor & NI 43-101 Assistant)
+    function initOutcropAI() {
+        let trigger = document.querySelector('.ai-chat-trigger');
+        if (!trigger) {
+            trigger = document.createElement('div');
+            trigger.className = 'ai-chat-trigger';
+            trigger.id = 'btn-outcrop-ai';
+            trigger.title = 'Ask Outcrop AI';
+            trigger.innerHTML = '<i class="fa-solid fa-robot"></i><span>Ask Outcrop AI</span>';
+            document.body.appendChild(trigger);
+        }
+        trigger.removeAttribute('onclick');
+
+        const panel = document.createElement('div');
+        panel.className = 'outcrop-ai-panel';
+        panel.id = 'outcrop-ai-panel';
+        panel.innerHTML = `
+            <div class="outcrop-ai-header">
+                <div class="outcrop-ai-header-title">
+                    <i class="fa-solid fa-robot" style="color: var(--brand-primary);"></i>
+                    <span>Ask Outcrop AI</span>
+                </div>
+                <button class="outcrop-ai-close" id="outcrop-ai-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="outcrop-ai-messages" id="outcrop-ai-messages">
+                <div class="outcrop-ai-msg bot">
+                    Hello! I can answer questions using Outcrop Silver’s official 2026 disclosures (Sep. 10, 2026 MRE, Share Capital, Corporate Presentation, and News Releases). What would you like to know?
+                </div>
+            </div>
+            <div class="outcrop-ai-chips">
+                <button type="button" class="outcrop-ai-chip" data-q="What is the 2026 Mineral Resource Estimate?">2026 MRE</button>
+                <button type="button" class="outcrop-ai-chip" data-q="What is the Share Capital and Cash?">Share Capital</button>
+                <button type="button" class="outcrop-ai-chip" data-q="What are the stock tickers and IR contact?">Tickers & Contact</button>
+                <button type="button" class="outcrop-ai-chip" data-q="Who is on the leadership team?">Leadership</button>
+                <button type="button" class="outcrop-ai-chip" data-q="Tell me about Santa Ana drilling and projects.">Projects</button>
+            </div>
+            <form class="outcrop-ai-form" id="outcrop-ai-form">
+                <input type="text" class="outcrop-ai-input" id="outcrop-ai-input" placeholder="Ask about Santa Ana, MRE, shares, news..." autocomplete="off">
+                <button type="submit" class="outcrop-ai-send">ASK</button>
+            </form>
+        `;
+        document.body.appendChild(panel);
+
+        const messagesEl = document.getElementById('outcrop-ai-messages');
+        const inputEl = document.getElementById('outcrop-ai-input');
+        let cachedNews = null;
+
+        const addMsg = (html, role) => {
+            const div = document.createElement('div');
+            div.className = `outcrop-ai-msg ${role}`;
+            div.innerHTML = html;
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        };
+
+        const getNews = async () => {
+            if (cachedNews) return cachedNews;
+            try {
+                const res = await fetch('data/news.json');
+                if (res.ok) {
+                    const data = await res.json();
+                    cachedNews = data.items || [];
+                    return cachedNews;
+                }
+            } catch (e) {}
+            return [];
+        };
+
+        const answerQuery = async (rawQ) => {
+            const q = rawQ.toLowerCase();
+            if (q.match(/mre|resource|indicated|inferred|grade|ageq|apex|43-101|technical report/)) {
+                return `<strong>2026 Mineral Resource Estimate (Effective Sep. 10, 2026, APEX Geoscience Ltd.)</strong>:<br>
+                • <strong>Indicated:</strong> 1.79 Mt at 518.7 g/t AgEq (376.4 g/t Ag &amp; 1.80 g/t Au) containing <strong>29.9 Moz AgEq</strong>.<br>
+                • <strong>Inferred:</strong> 2.35 Mt at 368.5 g/t AgEq (266.4 g/t Ag &amp; 1.29 g/t Au) containing <strong>27.9 Moz AgEq</strong>.<br>
+                Based on 130,006 m in 646 drill holes (&gt;140,000 m drilled to date). See <a href="santa-ana.html#resource">Santa Ana NI 43-101 Resource</a> or the <a href="assets/pdfs/2026/20260914_nr_updated_mineral_resource_estimate_santa_ana.pdf" target="_blank" rel="noopener noreferrer">Sept 14, 2026 News Release (PDF)</a>.`;
+            }
+            if (q.match(/share|capital|warrant|option|rsu|dsu|cash|diluted|sprott|jupiter|structure/)) {
+                return `<strong>Share Capital (As of October 1, 2026)</strong>:<br>
+                • Common Shares Issued: <strong>494,307,672</strong><br>
+                • Warrants (avg. $0.47): <strong>48,236,136</strong><br>
+                • Options (avg. $0.27): <strong>25,406,250</strong><br>
+                • RSUs / DSUs: <strong>5,900,000</strong><br>
+                • Fully Diluted Capital: <strong>573,035,295</strong><br>
+                • Cash: <strong>Approx. C$13 Million</strong> | Debt: Nil.<br>
+                Key holders include Eric Sprott (20%) &amp; Jupiter Asset Management (9%). View more on <a href="investors.html#stock-info">Investors</a>.`;
+            }
+            if (q.match(/ticker|stock|symbol|tsx|otcqx|fse|contact|email|phone|address|office|ir@/)) {
+                return `<strong>Stock Exchanges</strong>: TSX: <strong>OCG</strong> | OTCQX: <strong>OCGSF</strong> | FSE: <strong>MRG</strong><br>
+                <strong>Head Office:</strong> Suite 1605 – 777 Dunsmuir St, Vancouver, BC PO Box 10162, V7Y 1E4 Canada<br>
+                <strong>Investor Questions:</strong> <a href="mailto:IR@outcropsilver.com">IR@outcropsilver.com</a> | +1 778 883 2818<br>
+                See <a href="corporate.html#directory">Corporate Directory</a> or <a href="contact.html">Contact Us</a>.`;
+            }
+            if (q.match(/leader|ceo|team|director|board|bruggeman|harris|torres|alvarez/)) {
+                return `<strong>Leadership &amp; Board</strong>:<br>
+                • <strong>Rob Bruggeman</strong> — President &amp; CEO<br>
+                • <strong>Ian Harris</strong> — Chairman<br>
+                • <strong>Carlos Torres</strong> — VP Exploration<br>
+                • <strong>Thyana Alvarez</strong> — VP Corporate Relations &amp; Country Manager<br>
+                • <strong>Robert Scott</strong> — CFO<br>
+                Full bios are on <a href="corporate.html#management">Management &amp; Directors</a>.`;
+            }
+            if (q.match(/presentation|pdf|deck|november/)) {
+                return `You can open our latest presentation here: <a href="assets/pdfs/2026/Outcrop_Silver_Corporate_Presentation_November_2026.pdf" target="_blank" rel="noopener noreferrer">Corporate Presentation (November 2026, PDF)</a>.`;
+            }
+            if (q.match(/santa ana|mallama|oribella|argelia|project|drill|permit|esg|metallurgy/)) {
+                return `<strong>Projects Overview</strong>:<br>
+                • <strong>Santa Ana (Flagship):</strong> 100% owned, ~28,000 ha in Falan, Tolima, &gt;140,000 m drilled, 20+ principal vein systems along 17 km strike. <a href="santa-ana.html">Explore Santa Ana</a><br>
+                • <strong>Additional Projects:</strong> <a href="mallama.html">Mallama</a> (Nariño), <a href="oribella.html">Oribella</a> (Antioquia), <a href="argelia.html">Argelia</a> (Antioquia).<br>
+                • <strong>Sustainability:</strong> See <a href="esg.html">ESG Initiatives</a>.`;
+            }
+
+            const news = await getNews();
+            const terms = q.split(/\s+/).filter(w => w.length > 2);
+            const matches = news.filter(item => {
+                const hay = `${item.title || ''} ${item.summary || ''} ${item.date || ''}`.toLowerCase();
+                return terms.some(t => hay.includes(t));
+            }).slice(0, 3);
+
+            if (matches.length > 0) {
+                const list = matches.map(m => `• <strong>${m.date}</strong>: ${m.title}${m.pdfUrl ? ` (<a href="${m.pdfUrl}" target="_blank" rel="noopener noreferrer">View PDF</a>)` : ''}`).join('<br>');
+                return `Here are matching press releases from our archive:<br>${list}`;
+            }
+
+            return `I can help with <strong>2026 MRE figures</strong>, <strong>Share Capital</strong>, <strong>Santa Ana &amp; regional projects</strong>, <strong>Leadership</strong>, <strong>Latest News</strong>, or the <a href="assets/pdfs/2026/Outcrop_Silver_Corporate_Presentation_November_2026.pdf" target="_blank" rel="noopener noreferrer">November 2026 Presentation</a>. For specific investor inquiries, contact <a href="mailto:IR@outcropsilver.com">IR@outcropsilver.com</a>.`;
+        };
+
+        const submitQuestion = async (text) => {
+            const trimmed = (text || '').trim();
+            if (!trimmed) return;
+            addMsg(trimmed.replace(/</g, '&lt;'), 'user');
+            const reply = await answerQuery(trimmed);
+            addMsg(reply, 'bot');
+        };
+
+        trigger.addEventListener('click', () => {
+            panel.classList.toggle('open');
+            if (panel.classList.contains('open') && inputEl) inputEl.focus();
+        });
+        document.getElementById('outcrop-ai-close').addEventListener('click', () => {
+            panel.classList.remove('open');
+        });
+        panel.querySelectorAll('.outcrop-ai-chip').forEach(chip => {
+            chip.addEventListener('click', () => submitQuestion(chip.getAttribute('data-q')));
+        });
+        document.getElementById('outcrop-ai-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitQuestion(inputEl.value);
+            inputEl.value = '';
+        });
+    }
+
+    initOutcropAI();
 })();
 

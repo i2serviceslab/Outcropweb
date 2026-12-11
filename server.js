@@ -80,20 +80,34 @@ try {
     visitorsDB = [];
 }
 
-// Background Async Disk Syncing (Prevents Event Loop Blocking)
+// State flags to avoid constant serializations of large JSON files
+const isDirty = {
+    analytics: false,
+    visitors: false,
+    ockham: false
+};
+
+// Background Async Disk Syncing (Only writes to disk when data has actually mutated)
 setInterval(() => {
-    fs.writeFile(DB_FILE, JSON.stringify(analyticsDB), (err) => {
-        if (err) console.error("DB Sync Error", err);
-    });
-    fs.writeFile(VISITOR_DB_FILE, JSON.stringify(visitorsDB), (err) => {
-        if (err) console.error("Visitor DB Sync Error", err);
-    });
-
-    fs.writeFile(OCKHAM_DB_FILE, JSON.stringify(ockhamEventsDB), (err) => {
-        if (err) console.error("Ockham DB Sync Error", err);
-    });
-
-}, 5000);
+    if (isDirty.analytics) {
+        isDirty.analytics = false;
+        fs.writeFile(DB_FILE, JSON.stringify(analyticsDB), (err) => {
+            if (err) console.error("DB Sync Error", err);
+        });
+    }
+    if (isDirty.visitors) {
+        isDirty.visitors = false;
+        fs.writeFile(VISITOR_DB_FILE, JSON.stringify(visitorsDB), (err) => {
+            if (err) console.error("Visitor DB Sync Error", err);
+        });
+    }
+    if (isDirty.ockham) {
+        isDirty.ockham = false;
+        fs.writeFile(OCKHAM_DB_FILE, JSON.stringify(ockhamEventsDB), (err) => {
+            if (err) console.error("Ockham DB Sync Error", err);
+        });
+    }
+}, 10000);
 
 const mimeTypes = {
     '.html': 'text/html; charset=UTF-8',
@@ -345,10 +359,11 @@ if (req.url === '/api/brevo/campaign' && req.method === 'POST') {
 
     // --- OCKHAM COGNITIVE ENGINE ROUTES ---
     
-    if (req.url === '/api/ockham-data' && req.method === 'GET') {
+    if (req.url.startsWith('/api/ockham-data') && req.method === 'GET') {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-        return res.end(JSON.stringify(ockhamEventsDB));
+        const recent = ockhamEventsDB.slice(-120);
+        return res.end(JSON.stringify(recent));
     }
 
     if (req.url === '/api/ockham-event' && req.method === 'POST') {
@@ -359,7 +374,8 @@ if (req.url === '/api/brevo/campaign' && req.method === 'POST') {
             try {
                 const eventPayload = JSON.parse(body);
                 ockhamEventsDB.push(eventPayload);
-                if (ockhamEventsDB.length > 50000) ockhamEventsDB.shift(); // Keep bounded
+                if (ockhamEventsDB.length > 5000) ockhamEventsDB.shift(); // Keep bounded to 5k
+                isDirty.ockham = true;
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ success: true }));
             } catch(e) {
@@ -643,6 +659,7 @@ Debes incluir estas 3 secciones obligatoriamente:
                 // Leer datos reales del servidor local
                 const fs = require('fs');
                 const path = require('path');
+                let telemetria = {};
                 let ockhamData = [];
                 let visitasData = [];
                 try {
@@ -849,47 +866,48 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
 
         if (req.method === 'GET') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-            return res.end(JSON.stringify(analyticsDB));
+            const limit = req.url.includes('all=true') ? 2000 : 200;
+            return res.end(JSON.stringify(analyticsDB.slice(0, limit)));
         }
 
         if (req.method === 'POST') {
             let body = '';
             req.on('data', chunk => { body += chunk.toString(); });
-            req.on('end', async () => {
+            req.on('end', () => {
                 try {
                     const newEvents = JSON.parse(body);
-                    if (Array.isArray(newEvents)) {
-                        const existingIds = new Set(analyticsDB.map(e => e.id));
+                    if (Array.isArray(newEvents) && newEvents.length > 0) {
+                        const existingIds = new Set(analyticsDB.slice(0, 1000).map(e => e.id));
                         let filteredNew = newEvents.filter(e => !existingIds.has(e.id));
                         
-                        // B2B Radar: Resolve IPs to Companies (Idea 20)
-                        const httpReq = require('http');
-                        for (let ev of filteredNew) {
-                            if (ev.geo && ev.geo.ip && ev.geo.ip !== 'Unknown' && !ev.geo.org) {
-                                await new Promise((resolve) => {
-                                    httpReq.get(`http://ip-api.com/json/${ev.geo.ip}?fields=status,country,city,org,isp,as`, (res) => {
-                                        let data = '';
-                                        res.on('data', c => data += c);
-                                        res.on('end', () => {
+                        analyticsDB = [...filteredNew, ...analyticsDB].slice(0, 5000);
+                        isDirty.analytics = true;
+                        broadcastUpdate();
+
+                        // Asynchronous non-blocking IP enrichment
+                        setImmediate(() => {
+                            const httpReq = require('http');
+                            for (let ev of filteredNew) {
+                                if (ev.geo && ev.geo.ip && ev.geo.ip !== 'Unknown' && !ev.geo.org) {
+                                    httpReq.get(`http://ip-api.com/json/${ev.geo.ip}?fields=status,country,city,org,isp,as`, (resIp) => {
+                                        let d = '';
+                                        resIp.on('data', c => d += c);
+                                        resIp.on('end', () => {
                                             try {
-                                                const j = JSON.parse(data);
+                                                const j = JSON.parse(d);
                                                 if (j.status === 'success') {
                                                     ev.geo.country = j.country || ev.geo.country;
                                                     ev.geo.city = j.city || ev.geo.city;
                                                     ev.geo.org = j.org || j.isp || 'Unknown';
                                                     ev.geo.asn = j.as || 'Unknown';
+                                                    isDirty.analytics = true;
                                                 }
                                             } catch(e){}
-                                            resolve();
                                         });
-                                    }).on('error', resolve);
-                                });
+                                    }).on('error', () => {});
+                                }
                             }
-                        }
-                        
-                        analyticsDB = [...filteredNew, ...analyticsDB].slice(0, 100000);
-                        safeWrite('analytics_db.json', analyticsDB);
-                        broadcastUpdate();
+                        });
                     }
                     res.writeHead(200, { 'Content-Type': 'application/json' });
                     return res.end(JSON.stringify({ success: true }));
@@ -903,10 +921,6 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
 
     }
 
-    
-    
-    
-
     if (req.url.startsWith('/api/visitors')) {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -919,7 +933,8 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
 
         if (req.method === 'GET') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-            return res.end(JSON.stringify(visitorsDB));
+            const limit = req.url.includes('all=true') ? 2000 : 200;
+            return res.end(JSON.stringify(visitorsDB.slice(0, limit)));
         }
 
         if (req.method === 'POST') {
@@ -930,6 +945,8 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
                     const newVisitor = JSON.parse(body);
                     if (!visitorsDB.find(v => v.id === newVisitor.id)) {
                         visitorsDB.unshift(newVisitor);
+                        if (visitorsDB.length > 5000) visitorsDB = visitorsDB.slice(0, 5000);
+                        isDirty.visitors = true;
                     }
                     res.writeHead(200, { 'Content-Type': 'application/json' });
                     return res.end(JSON.stringify({ success: true }));
@@ -1068,11 +1085,11 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
     fs.stat(filePath, (err, stats) => {
         if (err || !stats.isFile()) {
             if (!extname || extname === '.html') {
-                // Fallback to index.html for 404s on routes
-                fs.stat(path.join(PUBLIC_DIR, 'index.html'), (err404, fallbackStats) => {
-                    if (err404) {
-                        res.writeHead(404);
-                        return res.end('Not Found');
+                const notFoundPage = path.join(PUBLIC_DIR, '404.html');
+                fs.readFile(notFoundPage, (err404Page, htmlContent) => {
+                    if (!err404Page) {
+                        res.writeHead(404, { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-cache' });
+                        return res.end(htmlContent);
                     }
                     res.writeHead(404, { 'Content-Type': 'text/plain' });
                     res.end('404 Not Found');
@@ -1090,13 +1107,18 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
             'Accept-Ranges': 'bytes' // Crucial for large PDFs and Videos
         };
 
-        // Aggressive Caching for Assets (Images, Fonts, JS, CSS, PDFs)
-        if (['.png', '.jpg', '.jpeg', '.gif', '.svg', '.woff2', '.woff', '.ttf', '.pdf', '.css', '.js', '.mp4', '.json', '.webp', '.webm'].includes(extname)) {
+        // Efficient Caching: Assets cached for 1 year; HTML requires revalidation (no clearing of asset cache)
+        if (['.png', '.jpg', '.jpeg', '.gif', '.svg', '.woff2', '.woff', '.ttf', '.pdf', '.css', '.js', '.mp4', '.webp', '.webm'].includes(extname)) {
             headers['Cache-Control'] = 'public, max-age=31536000, immutable'; // 1 Year Cache
         } else {
-            headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0';
-            headers['Pragma'] = 'no-cache';
-            headers['Clear-Site-Data'] = '\"cache\"';
+            headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
+        }
+
+        // Support HEAD requests immediately without opening file streams
+        if (req.method === 'HEAD') {
+            headers['Content-Length'] = stats.size;
+            res.writeHead(200, headers);
+            return res.end();
         }
 
         // Handle Range Requests for large PDFs and Videos
@@ -1132,6 +1154,7 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
                 if (!res.headersSent) res.writeHead(500);
                 res.end();
             });
+            res.on('close', () => stream.destroy());
             stream.pipe(res);
             return;
         }
@@ -1140,11 +1163,19 @@ NO incluyas marcas de markdown. Solo el array JSON puro.`;
         if (['.html', '.js', '.css', '.json', '.svg'].includes(extname) && req.headers['accept-encoding'] && req.headers['accept-encoding'].includes('gzip')) {
             headers['Content-Encoding'] = 'gzip';
             res.writeHead(200, headers);
-            fs.createReadStream(filePath).pipe(zlib.createGzip()).pipe(res);
+            const gzip = zlib.createGzip();
+            const stream = fs.createReadStream(filePath);
+            stream.pipe(gzip).pipe(res);
+            stream.on('error', () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+            gzip.on('error', () => res.end());
+            res.on('close', () => { stream.destroy(); gzip.destroy(); });
         } else {
             headers['Content-Length'] = stats.size;
             res.writeHead(200, headers);
-            fs.createReadStream(filePath).pipe(res);
+            const stream = fs.createReadStream(filePath);
+            stream.pipe(res);
+            stream.on('error', () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+            res.on('close', () => stream.destroy());
         }
     });
 });

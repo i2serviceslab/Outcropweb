@@ -11,7 +11,7 @@ COPY proposal ./proposal
 COPY outcrop/assets ./outcrop/assets
 
 # 3. Copy lightweight Outcrop code & data (<500KB - rebuilds and exports in ~1-2 seconds)
-COPY outcrop/*.html outcrop/*.css outcrop/*.js ./outcrop/
+COPY outcrop/*.html outcrop/*.css outcrop/*.js outcrop/robots.txt outcrop/sitemap.xml ./outcrop/
 COPY outcrop/data ./outcrop/data
 
 # 4. Copy server script last (<60KB)

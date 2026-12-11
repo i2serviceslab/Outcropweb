@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /preview.html
+Disallow: /review.html
+Disallow: /404.html
+
+Sitemap: https://outcropsilver.com/sitemap.xml
